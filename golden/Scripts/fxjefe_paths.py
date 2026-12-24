@@ -166,6 +166,18 @@ def server_url(cfg) -> str:
     ).rstrip("/")
 
 
+def chart_symbol(cfg) -> str:
+    raw = str((cfg or {}).get("chart_symbol") or "").strip().upper()
+    if raw:
+        return raw
+    symbols = (cfg or {}).get("symbols") or []
+    if "XAUUSD" in [str(s).upper() for s in symbols]:
+        return "XAUUSD"
+    if symbols:
+        return str(symbols[0]).upper()
+    return "XAUUSD"
+
+
 def gate_value(cfg) -> float:
     raw = cfg.get("min_confidence_threshold", cfg.get("confidence_threshold", GATE))
     try:

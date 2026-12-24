@@ -113,6 +113,7 @@ tid = str((cfg.get("_account") or {}).get("mt5_terminal_id") or "")
 assert tid == "D0E8209F77C8CF37AD8BF550E51FF075", f"mt5_terminal_id={tid}"
 assert tid in str(cfg.get("mt5_data_path") or ""), "mt5_data_path missing live terminal id"
 assert tid in str((cfg.get("csv_paths") or {}).get("mt5_live_signal") or ""), "csv_paths mt5_live_signal missing live terminal id"
+assert str(cfg.get("chart_symbol") or "").upper() == "XAUUSD", "chart_symbol must stay XAUUSD"
 print("config_ok features=43 ltdm=11 gate=0.77 csv=utf-8 mt5=" + tid)
 '@
 $reqCheck = @'

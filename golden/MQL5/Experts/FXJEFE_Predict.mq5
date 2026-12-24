@@ -77,6 +77,15 @@ void ApplyLastSignal()
    int n = StringSplit(line, ',', cols);
    if(n < 8)
       return;
+   string row_symbol = cols[1];
+   StringToUpper(row_symbol);
+   string chart_symbol = _Symbol;
+   StringToUpper(chart_symbol);
+   if(StringFind(chart_symbol, row_symbol) != 0 && StringFind(row_symbol, chart_symbol) != 0)
+   {
+      Print("FXJEFE Predict skip: signal symbol ", row_symbol, " != chart ", chart_symbol);
+      return;
+   }
    string signal = cols[4];
    StringToLower(signal);
    double confidence = StringToDouble(cols[5]);

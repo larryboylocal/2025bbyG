@@ -85,6 +85,8 @@ def write_csv(frame: pd.DataFrame, path: Path, headers: list[str], cfg=None) -> 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     aligned = align_headers(frame, headers, cfg)
+    if "time" in aligned.columns:
+        aligned = aligned.sort_values("time", kind="mergesort").reset_index(drop=True)
     encoding = csv_encoding(cfg) if cfg is not None else "utf-8"
     aligned.to_csv(path, index=False, encoding=encoding, lineterminator="\n")
     return path

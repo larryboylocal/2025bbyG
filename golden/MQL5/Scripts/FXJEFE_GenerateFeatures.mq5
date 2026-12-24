@@ -32,7 +32,7 @@ bool WriteRaw(const string filename, MqlRates &rates[], const int count, const s
    if(handle == INVALID_HANDLE)
       return false;
    FileWriteString(handle, RawHeader() + "\n");
-   for(int i = count - 1; i >= 0; --i)
+   for(int i = 0; i < count; ++i)
    {
       string line = IsoTime(rates[i].time) + "," + symbol + "," +
                     DoubleToString(rates[i].open, 8) + "," +
@@ -87,7 +87,7 @@ void OnStart()
       return;
    }
    FileWriteString(handle, FeatureHeader() + "\n");
-   for(int i = live_n - 1; i >= 0; --i)
+   for(int i = 0; i < live_n; ++i)
    {
       int shift = live_n - 1 - i;
       double close = live[i].close;

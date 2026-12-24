@@ -15,6 +15,7 @@ from fxjefe_paths import (
     LIVE_BARS,
     OHLCV,
     RAW_COLUMNS,
+    chart_symbol,
     csv_paths,
     data_dir,
     load_config,
@@ -41,7 +42,10 @@ def _normalize_raw(frame: pd.DataFrame, symbol: str) -> pd.DataFrame:
             out[col] = 0.0
         out[col] = pd.to_numeric(out[col], errors="coerce").fillna(0.0)
     keep = [c for c in RAW_COLUMNS if c in out.columns]
-    return out[keep]
+    out = out[keep]
+    if "time" in out.columns:
+        out = out.sort_values("time", kind="mergesort").reset_index(drop=True)
+    return out
 
 
 def _write_pair(frame: pd.DataFrame, project_path: Path, mt5_path: Path, cfg) -> None:
@@ -61,7 +65,7 @@ def _migrate_legacy(cfg, root, paths) -> None:
     data = data_dir(cfg, root)
     legacy_features = data / "FXJEFE_Features.csv"
     legacy_raw = data / "FXJEFE_Raw.csv"
-    symbol = (cfg.get("symbols") or ["XAUUSD"])[0]
+    symbol = chart_symbol(cfg)
     if not paths["hist_raw"].is_file():
         src = legacy_raw if legacy_raw.is_file() else legacy_features
         if src.is_file():
@@ -101,7 +105,7 @@ def main() -> int:
     root, cfg = load_config()
     log_dir(cfg, root)
     paths = csv_paths(cfg, root)
-    symbol = (cfg.get("symbols") or ["XAUUSD"])[0]
+    symbol = chart_symbol(cfg)
     timeframe_name = str(cfg.get("timeframe") or "M15")
 
     _ingest_mt5_drop(paths, symbol, cfg)
