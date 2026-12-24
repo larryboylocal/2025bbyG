@@ -20,6 +20,7 @@ from fxjefe_paths import (
     data_dir,
     load_config,
     log_dir,
+    mt5_terminal_exe,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -122,7 +123,9 @@ def main() -> int:
         log.error("MetaTrader5 not installed and hist/live raw CSVs are missing")
         return 1
 
-    if not mt5.initialize():
+    exe = mt5_terminal_exe(cfg)
+    started = mt5.initialize(path=exe) if exe else mt5.initialize()
+    if not started:
         _migrate_legacy(cfg, root, paths)
         if paths["hist_raw"].is_file() and paths["live_raw"].is_file():
             log.warning("MT5 initialize failed (%s); keeping unique hist/live raw CSVs", mt5.last_error())

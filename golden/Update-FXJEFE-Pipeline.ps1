@@ -110,10 +110,12 @@ paths = cfg.get("csv_paths") or {}
 assert paths.get("hist_raw") != paths.get("live_raw"), "hist and live raw paths must be unique"
 assert "FXJEFE_Signal.csv" in (cfg.get("expected_headers") or {}), "missing MT5 signal headers"
 tid = str((cfg.get("_account") or {}).get("mt5_terminal_id") or "")
-assert tid == "D0E8209F77C8CF37AD8BF550E51FF075", f"mt5_terminal_id={tid}"
+assert tid == "608AB61EFF9C7B3585EC08B8CF6800E3", f"mt5_terminal_id={tid}"
 assert tid in str(cfg.get("mt5_data_path") or ""), "mt5_data_path missing live terminal id"
 assert tid in str((cfg.get("csv_paths") or {}).get("mt5_live_signal") or ""), "csv_paths mt5_live_signal missing live terminal id"
 assert str(cfg.get("chart_symbol") or "").upper() == "XAUUSD", "chart_symbol must stay XAUUSD"
+assert str(cfg.get("broker") or "").lower() == "eightcap", "broker must be eightcap"
+assert "EightCap MetaTrader 5" in str(cfg.get("mt5_terminal_exe") or ""), "mt5_terminal_exe must be EightCap MT5"
 print("config_ok features=43 ltdm=11 gate=0.77 csv=utf-8 mt5=" + tid)
 '@
 $reqCheck = @'
@@ -237,7 +239,7 @@ if ((Test-Path $featuresCsv) -or (Test-Path $legacyFeatures) -or ((Test-Path $hi
 
 $cfgObj = Get-Content -Raw -Encoding UTF8 $cfg | ConvertFrom-Json
 $mt5Data = [string]$cfgObj.mt5_data_path
-$mt5Files = if ($mt5Data) { Split-Path -Parent $mt5Data } else { 'C:\Users\localonly\AppData\Roaming\MetaQuotes\Terminal\D0E8209F77C8CF37AD8BF550E51FF075\MQL5' }
+$mt5Files = if ($mt5Data) { Split-Path -Parent $mt5Data } else { 'C:\Users\localonly\AppData\Roaming\MetaQuotes\Terminal\608AB61EFF9C7B3585EC08B8CF6800E3\MQL5' }
 if (Test-Path $mt5Files) {
   $genSrc = Join-Path $root 'MQL5\Scripts\FXJEFE_GenerateFeatures.mq5'
   $eaSrc = Join-Path $root 'MQL5\Experts\FXJEFE_Predict.mq5'

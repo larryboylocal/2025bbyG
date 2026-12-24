@@ -85,6 +85,13 @@ def mt5_terminal_id(cfg) -> str:
     return str(account.get("mt5_terminal_id") or "").strip()
 
 
+def mt5_terminal_exe(cfg) -> str:
+    raw = str((cfg or {}).get("mt5_terminal_exe") or "").strip()
+    if raw:
+        return raw
+    return r"C:\Program Files\EightCap MetaTrader 5\terminal64.exe"
+
+
 def mt5_files_dir(cfg, root: Path) -> Path:
     configured = cfg.get("mt5_data_path")
     terminal_id = mt5_terminal_id(cfg)

@@ -12,7 +12,15 @@ if (-not (Test-Path $py)) {
 $logDir = Join-Path $root 'Logs'
 $log = Join-Path $logDir '333ai_server_golden_127001_20261223.log'
 $zmqLog = Join-Path $logDir 'zmq_inference_server.log'
-$mt5 = 'C:\Program Files\MetaTrader 5\terminal64.exe'
+$mt5Candidates = @(
+  'C:\Program Files\EightCap MetaTrader 5\terminal64.exe',
+  'C:\Program Files\Eightcap MetaTrader 5\terminal64.exe'
+)
+$mt5 = $mt5Candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $mt5) {
+  $mt5 = $mt5Candidates[0]
+}
+$mt5Dir = Split-Path -Parent $mt5
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
@@ -46,6 +54,6 @@ if (Test-Path $zmq) {
 if (Test-Path $mt5) {
   $running = Get-CimInstance Win32_Process -Filter "Name='terminal64.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -eq $mt5 }
   if (-not $running) {
-    Start-Process -FilePath $mt5 -WorkingDirectory 'C:\Program Files\MetaTrader 5'
+    Start-Process -FilePath $mt5 -WorkingDirectory $mt5Dir
   }
 }
