@@ -8,3 +8,6 @@ __pycache__/
 terminals/kraken/state/
 terminals/binance/state/
 terminals/mt5/state/
+golden/Logs/
+golden/Data/
+golden/models/
