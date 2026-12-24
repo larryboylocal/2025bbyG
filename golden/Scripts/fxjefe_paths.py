@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -36,6 +37,10 @@ LIVE_BARS = 300
 HIST_BARS = 5000
 CSV_ENCODING = "utf-8"
 CSV_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+DEFAULT_STRIP_SUFFIXES = (".i", ".r", ".p", ".a", ".raw", ".pro", ".m")
+NO_BROKER_SUFFIX = {
+    "XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "XRPUSD",
+}
 
 
 def project_root() -> Path:
@@ -92,14 +97,133 @@ def mt5_terminal_exe(cfg) -> str:
     return r"C:\Program Files\EightCap MetaTrader 5\terminal64.exe"
 
 
+def terminal_id_for_install(install_path: str) -> str:
+    cleaned = str(install_path or "").strip().rstrip("\\/")
+    if not cleaned:
+        return ""
+    return hashlib.md5(cleaned.upper().encode("utf-16le")).hexdigest().upper()
+
+
+def _read_origin(folder: Path) -> str:
+    origin = folder / "origin.txt"
+    if not origin.is_file():
+        return ""
+    raw = origin.read_bytes()
+    for encoding in ("utf-16", "utf-8-sig", "utf-8", "utf-16le"):
+        try:
+            text = raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+        cleaned = text.replace("\x00", "").strip()
+        if cleaned:
+            return cleaned.splitlines()[0].strip()
+    return ""
+
+
+def _terminal_roots() -> list[Path]:
+    roots: list[Path] = []
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        roots.append(Path(appdata) / "MetaQuotes" / "Terminal")
+    roots.append(Path(r"C:\Users\localonly\AppData\Roaming\MetaQuotes\Terminal"))
+    out: list[Path] = []
+    seen = set()
+    for root in roots:
+        key = str(root).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(root)
+    return out
+
+
+def _broker_needles(cfg) -> list[str]:
+    broker = str((cfg or {}).get("broker") or "eightcap").strip().lower()
+    exe = mt5_terminal_exe(cfg)
+    install = str(Path(exe).parent) if exe else ""
+    needles = [broker, "eightcap", "eight cap"]
+    if install:
+        needles.append(install.lower())
+        needles.append(Path(install).name.lower())
+    return [n for n in needles if n]
+
+
+def resolve_mt5_terminal_dir(cfg) -> Path | None:
+    """Find the live MetaQuotes data folder for the configured broker."""
+    needles = _broker_needles(cfg)
+    hashed = terminal_id_for_install(str(Path(mt5_terminal_exe(cfg)).parent))
+    configured_id = mt5_terminal_id(cfg)
+    for root in _terminal_roots():
+        if not root.is_dir():
+            continue
+        matches: list[Path] = []
+        for child in root.iterdir():
+            if not child.is_dir():
+                continue
+            origin = _read_origin(child).lower()
+            if origin and any(needle in origin for needle in needles):
+                matches.append(child)
+        if matches:
+            return matches[0]
+        for terminal_id in (hashed, configured_id):
+            if not terminal_id:
+                continue
+            candidate = root / terminal_id
+            if candidate.is_dir():
+                return candidate
+    return None
+
+
 def mt5_files_dir(cfg, root: Path) -> Path:
+    resolved = resolve_mt5_terminal_dir(cfg)
+    if resolved is not None:
+        return _ensure_dir(resolved / "MQL5" / "Files")
     configured = cfg.get("mt5_data_path")
-    terminal_id = mt5_terminal_id(cfg)
+    terminal_id = mt5_terminal_id(cfg) or terminal_id_for_install(str(Path(mt5_terminal_exe(cfg)).parent))
     if terminal_id:
-        live = Path(r"C:\Users\localonly\AppData\Roaming\MetaQuotes\Terminal") / terminal_id / "MQL5" / "Files"
-        if live.exists() or live.parent.exists():
-            return _ensure_dir(live)
+        for term_root in _terminal_roots():
+            live = term_root / terminal_id / "MQL5" / "Files"
+            if live.exists() or live.parent.exists() or term_root.exists():
+                try:
+                    return _ensure_dir(live)
+                except OSError:
+                    pass
     return _usable_dir(configured, root / "MQL5" / "Files")
+
+
+def _strip_suffixes(cfg) -> list[str]:
+    broker_key = str((cfg or {}).get("broker") or "").strip().lower()
+    brokers = (cfg or {}).get("brokers") if isinstance((cfg or {}).get("brokers"), dict) else {}
+    profile = brokers.get(broker_key) if isinstance(brokers.get(broker_key), dict) else {}
+    raw = profile.get("strip_suffixes") or list(DEFAULT_STRIP_SUFFIXES)
+    suffixes = [str(item).strip().lower() for item in raw if str(item).strip()]
+    extra = str((cfg or {}).get("symbol_suffix") or "").strip().lower()
+    if extra and extra not in suffixes:
+        suffixes.append(extra)
+    return sorted(set(suffixes), key=len, reverse=True)
+
+
+def canonical_symbol(symbol, cfg=None) -> str:
+    raw = str(symbol or "").strip().upper()
+    if not raw:
+        return ""
+    for suffix in _strip_suffixes(cfg):
+        token = suffix.upper()
+        if raw.endswith(token) and len(raw) > len(token):
+            return raw[: -len(token)]
+    return raw
+
+
+def mt5_symbol(symbol, cfg=None) -> str:
+    base = canonical_symbol(symbol, cfg)
+    if not base:
+        return ""
+    suffix = str((cfg or {}).get("symbol_suffix") or "").strip()
+    if not suffix:
+        return base
+    if base in NO_BROKER_SUFFIX or base.startswith("XAU") or base.startswith("XAG"):
+        return base
+    return base + suffix
 
 
 def hist_dir(cfg, root: Path) -> Path:
@@ -174,14 +298,15 @@ def server_url(cfg) -> str:
 
 
 def chart_symbol(cfg) -> str:
-    raw = str((cfg or {}).get("chart_symbol") or "").strip().upper()
+    raw = str((cfg or {}).get("chart_symbol") or "").strip()
     if raw:
-        return raw
+        return canonical_symbol(raw, cfg)
     symbols = (cfg or {}).get("symbols") or []
-    if "XAUUSD" in [str(s).upper() for s in symbols]:
+    bases = [canonical_symbol(s, cfg) for s in symbols]
+    if "XAUUSD" in bases:
         return "XAUUSD"
-    if symbols:
-        return str(symbols[0]).upper()
+    if bases:
+        return bases[0]
     return "XAUUSD"
 
 

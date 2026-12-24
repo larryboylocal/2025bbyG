@@ -56,4 +56,37 @@ if (Test-Path $mt5) {
   if (-not $running) {
     Start-Process -FilePath $mt5 -WorkingDirectory $mt5Dir
   }
+  $termRoot = Join-Path $env:APPDATA 'MetaQuotes\Terminal'
+  $eightcapFiles = $null
+  for ($i = 0; $i -lt 20; $i++) {
+    if (Test-Path $termRoot) {
+      $eightcapFiles = Get-ChildItem $termRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $origin = Join-Path $_.FullName 'origin.txt'
+        if (Test-Path $origin) {
+          $text = [IO.File]::ReadAllText($origin)
+          if ($text -match 'EightCap|Eightcap') {
+            Join-Path $_.FullName 'MQL5\Files'
+          }
+        }
+      } | Select-Object -First 1
+    }
+    if ($eightcapFiles) { break }
+    Start-Sleep -Seconds 1
+  }
+  if ($eightcapFiles) {
+    New-Item -ItemType Directory -Force -Path $eightcapFiles | Out-Null
+    $genSrc = Join-Path $root 'MQL5\Scripts\FXJEFE_GenerateFeatures.mq5'
+    $eaSrc = Join-Path $root 'MQL5\Experts\FXJEFE_Predict.mq5'
+    if (Test-Path $genSrc) {
+      New-Item -ItemType Directory -Force -Path (Join-Path (Split-Path -Parent $eightcapFiles) 'Scripts') | Out-Null
+      Copy-Item -Force $genSrc (Join-Path (Split-Path -Parent $eightcapFiles) 'Scripts\FXJEFE_GenerateFeatures.mq5')
+    }
+    if (Test-Path $eaSrc) {
+      New-Item -ItemType Directory -Force -Path (Join-Path (Split-Path -Parent $eightcapFiles) 'Experts') | Out-Null
+      Copy-Item -Force $eaSrc (Join-Path (Split-Path -Parent $eightcapFiles) 'Experts\FXJEFE_Predict.mq5')
+    }
+    Write-Host "Eightcap MT5 Files: $eightcapFiles"
+  } else {
+    Write-Host "Eightcap MT5 data folder not ready yet under $termRoot"
+  }
 }

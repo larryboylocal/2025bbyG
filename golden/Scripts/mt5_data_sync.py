@@ -15,11 +15,14 @@ from fxjefe_paths import (
     LIVE_BARS,
     OHLCV,
     RAW_COLUMNS,
+    canonical_symbol,
     chart_symbol,
     csv_paths,
     data_dir,
     load_config,
     log_dir,
+    mt5_files_dir,
+    mt5_symbol,
     mt5_terminal_exe,
 )
 
@@ -35,9 +38,14 @@ def _normalize_raw(frame: pd.DataFrame, symbol: str) -> pd.DataFrame:
             out["time"] = pd.to_datetime(out["time"], unit="s", errors="coerce")
         else:
             out["time"] = pd.to_datetime(out["time"], errors="coerce")
-    out["symbol"] = out.get("symbol", symbol)
+    if "symbol" in out.columns:
+        out["symbol"] = out["symbol"].map(lambda value: canonical_symbol(value) or symbol)
+    else:
+        out["symbol"] = symbol
     if "price" not in out.columns and "close" in out.columns:
         out["price"] = out["close"]
+    if "volume" not in out.columns and "tick_volume" in out.columns:
+        out["volume"] = out["tick_volume"]
     for col in OHLCV:
         if col not in out.columns:
             out[col] = 0.0
@@ -107,7 +115,9 @@ def main() -> int:
     log_dir(cfg, root)
     paths = csv_paths(cfg, root)
     symbol = chart_symbol(cfg)
+    broker_symbol = mt5_symbol(symbol, cfg)
     timeframe_name = str(cfg.get("timeframe") or "M15")
+    log.info("Chart symbol=%s mt5_symbol=%s files=%s", symbol, broker_symbol, mt5_files_dir(cfg, root))
 
     _ingest_mt5_drop(paths, symbol, cfg)
 
@@ -124,7 +134,10 @@ def main() -> int:
         return 1
 
     exe = mt5_terminal_exe(cfg)
-    started = mt5.initialize(path=exe) if exe else mt5.initialize()
+    if exe and Path(exe).is_file():
+        started = mt5.initialize(path=exe)
+    else:
+        started = mt5.initialize()
     if not started:
         _migrate_legacy(cfg, root, paths)
         if paths["hist_raw"].is_file() and paths["live_raw"].is_file():
@@ -137,8 +150,19 @@ def main() -> int:
 
     try:
         tf = getattr(mt5, f"TIMEFRAME_{timeframe_name}", mt5.TIMEFRAME_M15)
-        hist_rates = mt5.copy_rates_from_pos(symbol, tf, 0, HIST_BARS)
-        live_rates = mt5.copy_rates_from_pos(symbol, tf, 0, LIVE_BARS)
+        hist_rates = None
+        live_rates = None
+        used_symbol = broker_symbol
+        for candidate in (broker_symbol, symbol):
+            if not candidate:
+                continue
+            mt5.symbol_select(candidate, True)
+            hist_rates = mt5.copy_rates_from_pos(candidate, tf, 0, HIST_BARS)
+            live_rates = mt5.copy_rates_from_pos(candidate, tf, 0, LIVE_BARS)
+            if hist_rates is not None and len(hist_rates) > 0:
+                used_symbol = candidate
+                break
+        log.info("MT5 bars requested as %s", used_symbol)
         if hist_rates is None or len(hist_rates) == 0:
             _migrate_legacy(cfg, root, paths)
             if paths["hist_raw"].is_file() and paths["live_raw"].is_file():

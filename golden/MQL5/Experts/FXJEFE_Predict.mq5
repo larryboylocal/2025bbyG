@@ -9,6 +9,20 @@ input string InpChartFile = "FXJEFE_Chart.json";
 
 string g_last_drawn = "";
 
+string StripBrokerSuffix(string value)
+{
+   StringToUpper(value);
+   string suffixes[] = {".RAW", ".PRO", ".I", ".R", ".P", ".A", ".M"};
+   for(int i = 0; i < ArraySize(suffixes); ++i)
+   {
+      int n = StringLen(value);
+      int s = StringLen(suffixes[i]);
+      if(n > s && StringSubstr(value, n - s, s) == suffixes[i])
+         return StringSubstr(value, 0, n - s);
+   }
+   return value;
+}
+
 string ReadAll(const string filename)
 {
    int handle = FileOpen(filename, FILE_READ|FILE_TXT|FILE_ANSI);
@@ -77,11 +91,9 @@ void ApplyLastSignal()
    int n = StringSplit(line, ',', cols);
    if(n < 8)
       return;
-   string row_symbol = cols[1];
-   StringToUpper(row_symbol);
-   string chart_symbol = _Symbol;
-   StringToUpper(chart_symbol);
-   if(StringFind(chart_symbol, row_symbol) != 0 && StringFind(row_symbol, chart_symbol) != 0)
+   string row_symbol = StripBrokerSuffix(cols[1]);
+   string chart_symbol = StripBrokerSuffix(_Symbol);
+   if(row_symbol != chart_symbol)
    {
       Print("FXJEFE Predict skip: signal symbol ", row_symbol, " != chart ", chart_symbol);
       return;

@@ -2,7 +2,7 @@
 #property version   "1.00"
 #property script_show_inputs
 
-input string InpSymbol = "XAUUSD";
+input string InpSymbol = "";
 input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
 input int InpHistBars = 5000;
 input int InpLiveBars = 300;
@@ -63,9 +63,15 @@ void OnStart()
    MqlRates live[];
    int hist_n = CopyRates(symbol, InpTimeframe, 0, InpHistBars, hist);
    int live_n = CopyRates(symbol, InpTimeframe, 0, InpLiveBars, live);
+   if((hist_n <= 0 || live_n <= 0) && symbol != _Symbol)
+   {
+      symbol = _Symbol;
+      hist_n = CopyRates(symbol, InpTimeframe, 0, InpHistBars, hist);
+      live_n = CopyRates(symbol, InpTimeframe, 0, InpLiveBars, live);
+   }
    if(hist_n <= 0 || live_n <= 0)
    {
-      Print("FXJEFE GenerateFeatures: CopyRates failed");
+      Print("FXJEFE GenerateFeatures: CopyRates failed for ", symbol);
       return;
    }
    ArraySetAsSeries(hist, false);

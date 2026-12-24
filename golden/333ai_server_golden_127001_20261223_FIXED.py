@@ -86,8 +86,13 @@ with open(CONFIG_PATH, 'r', encoding='utf-8') as _f:
 
 # Models live in project root (april-june 2025 golden files), bonus voters in models/
 MODELS_DIR = PROJECT_ROOT
-LOG_DIR    = config.get('log_path', os.path.join(PROJECT_ROOT, 'Logs'))
-os.makedirs(LOG_DIR, exist_ok=True)
+_configured_log = config.get('log_path', os.path.join(PROJECT_ROOT, 'Logs'))
+try:
+    os.makedirs(_configured_log, exist_ok=True)
+    LOG_DIR = _configured_log
+except OSError:
+    LOG_DIR = os.path.join(PROJECT_ROOT, 'Logs')
+    os.makedirs(LOG_DIR, exist_ok=True)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -766,7 +771,7 @@ def predict():
         data = request.get_json(force=True) or {}
         filled = _fill_placeholders(data)
 
-        symbol    = str(data.get('symbol', '')).replace('.r','').replace('.R','').replace('.p','').replace('.P','').replace('.a','').replace('.A','').upper()
+        symbol    = str(data.get('symbol', '')).replace('.raw','').replace('.RAW','').replace('.pro','').replace('.PRO','').replace('.i','').replace('.I','').replace('.r','').replace('.R','').replace('.p','').replace('.P','').replace('.a','').replace('.A','').replace('.m','').replace('.M','').upper()
         price     = float(filled.get('price', 0))
         atr       = float(filled.get('atr', 0.001))
         timeframe = str(data.get('timeframe', 'M15')).upper()
@@ -911,7 +916,7 @@ def predict():
 @app.route('/predict/sentiment', methods=['GET'])
 @app.route('/sentiment', methods=['GET'])
 def sentiment():
-    symbol = request.args.get('symbol', '').replace('.r','').replace('.p','').replace('.a','').strip().upper()
+    symbol = request.args.get('symbol', '').replace('.raw','').replace('.pro','').replace('.i','').replace('.r','').replace('.p','').replace('.a','').replace('.m','').strip().upper()
     try:
         from textblob import TextBlob
         texts = {

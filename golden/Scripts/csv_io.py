@@ -16,6 +16,7 @@ from fxjefe_paths import (
     RAW_COLUMNS,
     RISK_HEADERS,
     SIGNAL_HEADERS,
+    canonical_symbol,
     csv_encoding,
     csv_time_format,
 )
@@ -37,6 +38,14 @@ def read_csv(path: Path, cfg=None) -> pd.DataFrame:
     encoding = csv_encoding(cfg) if cfg is not None else "utf-8"
     frame = pd.read_csv(path, encoding=encoding)
     frame.columns = [str(c).strip().lower() for c in frame.columns]
+    if "time" in frame.columns:
+        parsed = pd.to_datetime(frame["time"], errors="coerce")
+        frame = (
+            frame.assign(_fxjefe_ts=parsed)
+            .sort_values("_fxjefe_ts", kind="mergesort")
+            .drop(columns="_fxjefe_ts")
+            .reset_index(drop=True)
+        )
     return frame
 
 
@@ -62,7 +71,7 @@ def align_headers(frame: pd.DataFrame, headers: list[str], cfg=None) -> pd.DataF
         parsed = pd.to_datetime(aligned["time"], errors="coerce")
         aligned["time"] = parsed.dt.strftime(time_fmt).fillna("")
     if "symbol" in aligned.columns:
-        aligned["symbol"] = aligned["symbol"].astype(str).str.strip().str.upper()
+        aligned["symbol"] = aligned["symbol"].map(lambda value: canonical_symbol(value, cfg))
     if "timeframe" in aligned.columns:
         aligned["timeframe"] = aligned["timeframe"].astype(str).str.strip().str.upper().replace({"": "M15", "NAN": "M15"})
     for col in ("signal", "gated_signal", "future_signal"):
