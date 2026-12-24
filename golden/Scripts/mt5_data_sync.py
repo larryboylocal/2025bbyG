@@ -134,10 +134,16 @@ def main() -> int:
         return 1
 
     exe = mt5_terminal_exe(cfg)
-    if exe and Path(exe).is_file():
-        started = mt5.initialize(path=exe)
-    else:
-        started = mt5.initialize()
+    if not exe or not Path(exe).is_file():
+        _migrate_legacy(cfg, root, paths)
+        if paths["hist_raw"].is_file() and paths["live_raw"].is_file():
+            log.warning("Eightcap terminal missing at %s; keeping unique hist/live raw CSVs", exe)
+            _copy_if_needed(paths["hist_raw"], paths["mt5_hist_raw"], cfg)
+            _copy_if_needed(paths["live_raw"], paths["mt5_live_raw"], cfg)
+            return 0
+        log.error("Eightcap terminal missing at %s and hist/live raw CSVs are missing", exe)
+        return 1
+    started = mt5.initialize(path=exe)
     if not started:
         _migrate_legacy(cfg, root, paths)
         if paths["hist_raw"].is_file() and paths["live_raw"].is_file():

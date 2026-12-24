@@ -103,6 +103,16 @@ logging.basicConfig(
     ]
 )
 log = logging.getLogger(__name__)
+_BROKER_SUFFIXES = ('.RAW', '.PRO', '.I', '.R', '.P', '.A', '.M')
+
+
+def _canonical_symbol(symbol) -> str:
+    raw = str(symbol or '').strip().upper()
+    for suffix in _BROKER_SUFFIXES:
+        if raw.endswith(suffix) and len(raw) > len(suffix):
+            return raw[: -len(suffix)]
+    return raw
+
 
 # -----------------------------------------------------------------------------
 # Locked golden feature sets
@@ -771,7 +781,7 @@ def predict():
         data = request.get_json(force=True) or {}
         filled = _fill_placeholders(data)
 
-        symbol    = str(data.get('symbol', '')).replace('.raw','').replace('.RAW','').replace('.pro','').replace('.PRO','').replace('.i','').replace('.I','').replace('.r','').replace('.R','').replace('.p','').replace('.P','').replace('.a','').replace('.A','').replace('.m','').replace('.M','').upper()
+        symbol    = _canonical_symbol(data.get('symbol', ''))
         price     = float(filled.get('price', 0))
         atr       = float(filled.get('atr', 0.001))
         timeframe = str(data.get('timeframe', 'M15')).upper()
@@ -916,7 +926,7 @@ def predict():
 @app.route('/predict/sentiment', methods=['GET'])
 @app.route('/sentiment', methods=['GET'])
 def sentiment():
-    symbol = request.args.get('symbol', '').replace('.raw','').replace('.pro','').replace('.i','').replace('.r','').replace('.p','').replace('.a','').replace('.m','').strip().upper()
+    symbol = _canonical_symbol(request.args.get('symbol', ''))
     try:
         from textblob import TextBlob
         texts = {

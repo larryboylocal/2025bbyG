@@ -91,10 +91,23 @@ def mt5_terminal_id(cfg) -> str:
 
 
 def mt5_terminal_exe(cfg) -> str:
+    candidates = []
     raw = str((cfg or {}).get("mt5_terminal_exe") or "").strip()
     if raw:
-        return raw
-    return r"C:\Program Files\EightCap MetaTrader 5\terminal64.exe"
+        candidates.append(raw)
+    candidates.extend([
+        r"C:\Program Files\EightCap MetaTrader 5\terminal64.exe",
+        r"C:\Program Files\Eightcap MetaTrader 5\terminal64.exe",
+    ])
+    seen = set()
+    for path in candidates:
+        key = path.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if Path(path).is_file():
+            return path
+    return candidates[0] if candidates else r"C:\Program Files\EightCap MetaTrader 5\terminal64.exe"
 
 
 def terminal_id_for_install(install_path: str) -> str:
