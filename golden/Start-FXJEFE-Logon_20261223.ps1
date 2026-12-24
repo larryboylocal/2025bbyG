@@ -29,14 +29,16 @@ if (-not (Test-Path (Join-Path $root 'Scripts\trade_outcome_engineer.py'))) {
   throw "missing Scripts\trade_outcome_engineer.py"
 }
 
-$listening = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
-if (-not $listening) {
-  $cmd = "Set-Location '$root'; & '$py' -B -u '$server' 2>&1 | Tee-Object -FilePath '$log' -Append"
-  Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-Command',$cmd) -WorkingDirectory $root
-}
+Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue |
+  ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+Get-NetTCPConnection -LocalPort 5555 -State Listen -ErrorAction SilentlyContinue |
+  ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 1
 
-$zmqListening = Get-NetTCPConnection -LocalPort 5555 -State Listen -ErrorAction SilentlyContinue
-if ((Test-Path $zmq) -and -not $zmqListening) {
+$cmd = "Set-Location '$root'; & '$py' -B -u '$server' 2>&1 | Tee-Object -FilePath '$log' -Append"
+Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-Command',$cmd) -WorkingDirectory $root
+
+if (Test-Path $zmq) {
   $zcmd = "Set-Location '$root'; & '$py' -B -u '$zmq' 2>&1 | Tee-Object -FilePath '$zmqLog' -Append"
   Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-Command',$zcmd) -WorkingDirectory $root
 }

@@ -38,7 +38,7 @@
                 ".m"
             ],
             "terminal_id": "81A933A9AFC5DE3C23B15CAB19C63850",
-            "notes": "FTMO Global Markets — plain symbols"
+            "notes": "FTMO Global Markets \u2014 plain symbols"
         },
         "pepperstone": {
             "display_name": "Pepperstone",
@@ -52,7 +52,7 @@
                 ".m"
             ],
             "terminal_id": "0347CCD06847FEF8893C824BFAC13E18",
-            "notes": "Pepperstone — plain symbols (some accounts may use .p)"
+            "notes": "Pepperstone \u2014 plain symbols (some accounts may use .p)"
         },
         "vantage": {
             "display_name": "Vantage",
@@ -66,7 +66,7 @@
                 ".m"
             ],
             "terminal_id": "E2C5454DD501E2201F748B02C8FB14CC",
-            "notes": "Vantage Markets Raw — typically .r suffix"
+            "notes": "Vantage Markets Raw \u2014 typically .r suffix"
         }
     },
     "timeframe": "M15",
@@ -83,8 +83,17 @@
         "close",
         "volume"
     ],
-    "csv_header": "time,symbol,open,high,low,close,volume,price,atr,ema_diff,rsi,macd_diff,vwap,price_vwap_diff,momentum,volume_delta,spread,sentiment,signal,label",
+    "csv_header": "time,symbol,open,high,low,close,volume,price,atr,ema_diff,rsi,garch_vol,macd_diff,vwap,price_vwap_diff,bb_position,roc,stochastic,cci,williams,momentum,realized_vol,chaikin_vol,adx,rvi,obv,volume_delta,ad_line,vol_osc,supertrend,hma,ichimoku_tenkan,sar,dpo,spread,sentiment,signal,label",
     "expected_headers": {
+        "FXJEFE_Raw.csv": [
+            "time",
+            "symbol",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume"
+        ],
         "FXJEFE_Features.csv": [
             "time",
             "symbol",
@@ -97,13 +106,102 @@
             "atr",
             "ema_diff",
             "rsi",
+            "garch_vol",
             "macd_diff",
             "vwap",
             "price_vwap_diff",
+            "bb_position",
+            "roc",
+            "stochastic",
+            "cci",
+            "williams",
             "momentum",
+            "realized_vol",
+            "chaikin_vol",
+            "adx",
+            "rvi",
+            "obv",
             "volume_delta",
+            "ad_line",
+            "vol_osc",
+            "supertrend",
+            "hma",
+            "ichimoku_tenkan",
+            "sar",
+            "dpo",
             "spread",
             "sentiment"
+        ],
+        "FXJEFE_Features_with_labels.csv": [
+            "time",
+            "symbol",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "price",
+            "atr",
+            "ema_diff",
+            "rsi",
+            "garch_vol",
+            "macd_diff",
+            "vwap",
+            "price_vwap_diff",
+            "bb_position",
+            "roc",
+            "stochastic",
+            "cci",
+            "williams",
+            "momentum",
+            "realized_vol",
+            "chaikin_vol",
+            "adx",
+            "rvi",
+            "obv",
+            "volume_delta",
+            "ad_line",
+            "vol_osc",
+            "supertrend",
+            "hma",
+            "ichimoku_tenkan",
+            "sar",
+            "dpo",
+            "spread",
+            "sentiment",
+            "signal",
+            "label"
+        ],
+        "FXJEFE_Signals.csv": [
+            "time",
+            "symbol",
+            "timeframe",
+            "price",
+            "atr",
+            "signal",
+            "confidence",
+            "probability",
+            "n_models",
+            "gate_passed",
+            "min_conf_gate",
+            "stop_loss",
+            "gated_signal",
+            "gate"
+        ],
+        "FXJEFE_Signal.csv": [
+            "time",
+            "symbol",
+            "timeframe",
+            "signal",
+            "gated_signal",
+            "confidence",
+            "probability",
+            "price",
+            "atr",
+            "stop_loss",
+            "n_models",
+            "gate",
+            "gate_passed"
         ]
     },
     "features": [
@@ -172,9 +270,9 @@
     },
     "golden_weights": {
         "xgb_6": 0.35,
-        "avg_9feat": 0.40,
+        "avg_9feat": 0.4,
         "rf_28": 0.25,
-        "ltdm": 0.10
+        "ltdm": 0.1
     },
     "model_weights": {
         "xgb_6": 1.0,
@@ -216,5 +314,27 @@
         "broker": "Pepperstone",
         "broker_profile": "pepperstone",
         "account_login": ""
+    },
+    "csv_encoding": "utf-8",
+    "csv_time_format": "%Y-%m-%d %H:%M:%S",
+    "csv_paths": {
+        "hist_raw": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\hist\\\\FXJEFE_Raw.csv",
+        "live_raw": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\live\\\\FXJEFE_Raw.csv",
+        "hist_features": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\hist\\\\FXJEFE_Features.csv",
+        "live_features": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\live\\\\FXJEFE_Features.csv",
+        "hist_features_fixed": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\hist\\\\FXJEFE_Features_fixed.csv",
+        "hist_features_labeled": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\hist\\\\FXJEFE_Features_with_labels.csv",
+        "hist_features_future": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\hist\\\\FXJEFE_Features_future.csv",
+        "hist_features_signals": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\hist\\\\FXJEFE_Features_with_signals.csv",
+        "live_predictions": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\live\\\\FXJEFE_Predictions.csv",
+        "live_signals": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\live\\\\signals\\\\FXJEFE_Signals.csv",
+        "live_signal_mt5": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\live\\\\FXJEFE_Signal.csv",
+        "live_risk": "C:\\\\Users\\\\localonly\\\\Documents\\\\whitehomie\\\\Data\\\\live\\\\FXJEFE_Risk.csv",
+        "mt5_hist_raw": "C:\\\\Users\\\\localonly\\\\AppData\\\\Roaming\\\\MetaQuotes\\\\Terminal\\\\0347CCD06847FEF8893C824BFAC13E18\\\\MQL5\\\\Files\\\\FXJEFE_Raw_hist.csv",
+        "mt5_live_raw": "C:\\\\Users\\\\localonly\\\\AppData\\\\Roaming\\\\MetaQuotes\\\\Terminal\\\\0347CCD06847FEF8893C824BFAC13E18\\\\MQL5\\\\Files\\\\FXJEFE_Raw_live.csv",
+        "mt5_hist_features": "C:\\\\Users\\\\localonly\\\\AppData\\\\Roaming\\\\MetaQuotes\\\\Terminal\\\\0347CCD06847FEF8893C824BFAC13E18\\\\MQL5\\\\Files\\\\FXJEFE_Features_hist.csv",
+        "mt5_live_features": "C:\\\\Users\\\\localonly\\\\AppData\\\\Roaming\\\\MetaQuotes\\\\Terminal\\\\0347CCD06847FEF8893C824BFAC13E18\\\\MQL5\\\\Files\\\\FXJEFE_Features.csv",
+        "mt5_live_signal": "C:\\\\Users\\\\localonly\\\\AppData\\\\Roaming\\\\MetaQuotes\\\\Terminal\\\\0347CCD06847FEF8893C824BFAC13E18\\\\MQL5\\\\Files\\\\FXJEFE_Signal.csv",
+        "mt5_live_chart": "C:\\\\Users\\\\localonly\\\\AppData\\\\Roaming\\\\MetaQuotes\\\\Terminal\\\\0347CCD06847FEF8893C824BFAC13E18\\\\MQL5\\\\Files\\\\FXJEFE_Chart.json"
     }
 }

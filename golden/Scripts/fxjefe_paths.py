@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Project-relative paths for the golden pipeline. Never hardcode Administrator."""
+"""Project-relative paths for the golden pipeline. Hist and live CSVs stay unique."""
 
 from __future__ import annotations
 
@@ -17,7 +17,25 @@ FEATURES_29 = [
 ]
 
 OHLCV = ["open", "high", "low", "close", "volume"]
+RAW_COLUMNS = ["time", "symbol"] + OHLCV
+FEATURE_HEADERS = RAW_COLUMNS + FEATURES_29
+LABELED_HEADERS = FEATURE_HEADERS + ["signal", "label"]
+FUTURE_HEADERS = RAW_COLUMNS + ["future_return", "future_signal"]
+PREDICTION_HEADERS = [
+    "time", "symbol", "timeframe", "price", "atr", "signal", "confidence",
+    "probability", "n_models", "gate_passed", "min_conf_gate", "stop_loss",
+]
+SIGNAL_HEADERS = PREDICTION_HEADERS + ["gated_signal", "gate"]
+RISK_HEADERS = SIGNAL_HEADERS
+MT5_SIGNAL_HEADERS = [
+    "time", "symbol", "timeframe", "signal", "gated_signal", "confidence",
+    "probability", "price", "atr", "stop_loss", "n_models", "gate", "gate_passed",
+]
 GATE = 0.77
+LIVE_BARS = 300
+HIST_BARS = 5000
+CSV_ENCODING = "utf-8"
+CSV_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
 def project_root() -> Path:
@@ -37,22 +55,95 @@ def load_config():
     return root, cfg
 
 
+def _ensure_dir(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _usable_dir(configured: str | None, fallback: Path) -> Path:
+    if configured:
+        path = Path(str(configured))
+        parent_ready = path.exists() or path.parent.exists()
+        if parent_ready:
+            try:
+                return _ensure_dir(path)
+            except OSError:
+                pass
+    return _ensure_dir(fallback)
+
+
 def data_dir(cfg, root: Path) -> Path:
-    configured = Path(str(cfg.get("data_output_path") or (root / "Data")))
-    if configured.is_dir():
-        return configured
-    fallback = root / "Data"
-    fallback.mkdir(parents=True, exist_ok=True)
-    return fallback
+    return _usable_dir(cfg.get("data_output_path"), root / "Data")
 
 
 def log_dir(cfg, root: Path) -> Path:
-    configured = Path(str(cfg.get("log_path") or (root / "Logs")))
-    if configured.is_dir():
-        return configured
-    fallback = root / "Logs"
-    fallback.mkdir(parents=True, exist_ok=True)
-    return fallback
+    return _usable_dir(cfg.get("log_path"), root / "Logs")
+
+
+def mt5_files_dir(cfg, root: Path) -> Path:
+    return _usable_dir(cfg.get("mt5_data_path"), root / "MQL5" / "Files")
+
+
+def hist_dir(cfg, root: Path) -> Path:
+    return _ensure_dir(data_dir(cfg, root) / "hist")
+
+
+def live_dir(cfg, root: Path) -> Path:
+    return _ensure_dir(data_dir(cfg, root) / "live")
+
+
+def csv_paths(cfg, root: Path) -> dict:
+    """Unique hist vs live CSV locations in project Data and MT5 Files."""
+    overrides = cfg.get("csv_paths") if isinstance(cfg.get("csv_paths"), dict) else {}
+    hist = hist_dir(cfg, root)
+    live = live_dir(cfg, root)
+    mt5 = mt5_files_dir(cfg, root)
+    defaults = {
+        "hist_raw": hist / "FXJEFE_Raw.csv",
+        "live_raw": live / "FXJEFE_Raw.csv",
+        "hist_features": hist / "FXJEFE_Features.csv",
+        "live_features": live / "FXJEFE_Features.csv",
+        "hist_features_fixed": hist / "FXJEFE_Features_fixed.csv",
+        "hist_features_labeled": hist / "FXJEFE_Features_with_labels.csv",
+        "hist_features_future": hist / "FXJEFE_Features_future.csv",
+        "hist_features_signals": hist / "FXJEFE_Features_with_signals.csv",
+        "live_predictions": live / "FXJEFE_Predictions.csv",
+        "live_signals": live / "signals" / "FXJEFE_Signals.csv",
+        "live_signal_mt5": live / "FXJEFE_Signal.csv",
+        "live_risk": live / "FXJEFE_Risk.csv",
+        "mt5_hist_raw": mt5 / "FXJEFE_Raw_hist.csv",
+        "mt5_live_raw": mt5 / "FXJEFE_Raw_live.csv",
+        "mt5_hist_features": mt5 / "FXJEFE_Features_hist.csv",
+        "mt5_live_features": mt5 / "FXJEFE_Features.csv",
+        "mt5_live_signal": mt5 / "FXJEFE_Signal.csv",
+        "mt5_live_chart": mt5 / "FXJEFE_Chart.json",
+    }
+    out = {}
+    for key, fallback in defaults.items():
+        raw = overrides.get(key)
+        if raw:
+            path = Path(str(raw))
+            parent_ready = path.parent.exists() or path.parent.parent.exists()
+            if parent_ready:
+                try:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    out[key] = path
+                    continue
+                except OSError:
+                    pass
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        out[key] = fallback
+    return out
+
+
+def csv_encoding(cfg) -> str:
+    raw = str((cfg or {}).get("csv_encoding") or CSV_ENCODING).strip() or CSV_ENCODING
+    return raw
+
+
+def csv_time_format(cfg) -> str:
+    raw = str((cfg or {}).get("csv_time_format") or CSV_TIME_FORMAT).strip() or CSV_TIME_FORMAT
+    return raw
 
 
 def server_url(cfg) -> str:

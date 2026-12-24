@@ -1,9 +1,5 @@
 # -*- coding: utf-8 -*-
-"""POST each feature row to the golden server. Do not load local pkl files.
-
-Local 29-field CSVs cannot feed 45-feat pickles. The golden server fills
-placeholders and applies voting weights, so it is the single prediction source.
-"""
+"""POST live feature rows to the golden server. Hist CSVs stay on the hist path."""
 
 from __future__ import annotations
 
@@ -16,7 +12,8 @@ import urllib.request
 
 import pandas as pd
 
-from fxjefe_paths import FEATURES_29, data_dir, load_config, server_url
+from csv_io import read_csv, write_predictions
+from fxjefe_paths import FEATURES_29, csv_paths, load_config, server_url
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 log = logging.getLogger("ensemble_predictions")
@@ -49,7 +46,7 @@ def _row_payload(row: pd.Series) -> dict:
 
 def main() -> int:
     root, cfg = load_config()
-    data = data_dir(cfg, root)
+    paths = csv_paths(cfg, root)
     base = server_url(cfg)
     try:
         health = _get_json(base + "/health")
@@ -58,17 +55,16 @@ def main() -> int:
         return 1
     log.info("Golden server OK: %s models", health.get("loaded_models"))
 
-    labeled = data / "FXJEFE_Features_with_labels.csv"
-    features = data / "FXJEFE_Features.csv"
-    src = labeled if labeled.is_file() else features
+    src = paths["live_features"]
     if not src.is_file():
-        log.error("Missing %s and %s", labeled, features)
+        log.error("Missing live features %s", src)
         return 1
-    frame = pd.read_csv(src)
+    full = read_csv(src, cfg)
+    frame = full
     limit_raw = os.environ.get("FXJEFE_PREDICT_LIMIT", "").strip()
     if limit_raw:
-        frame = frame.head(int(limit_raw))
-    log.info("Predicting %s of %s rows", len(frame), len(pd.read_csv(src)))
+        frame = full.tail(int(limit_raw))
+    log.info("Predicting %s of %s live rows from %s", len(frame), len(full), src)
 
     rows = []
     for _, row in frame.iterrows():
@@ -91,10 +87,10 @@ def main() -> int:
             "min_conf_gate": pred.get("min_conf_gate", 0.77),
             "stop_loss": pred.get("stop_loss", 0.0),
         })
-    out = data / "FXJEFE_Predictions.csv"
-    pd.DataFrame(rows).to_csv(out, index=False)
+    out = paths["live_predictions"]
+    write_predictions(pd.DataFrame(rows), out, cfg)
     dist = pd.Series([r["signal"] for r in rows]).value_counts().to_dict() if rows else {}
-    log.info("Wrote %s predictions -> %s", len(rows), out)
+    log.info("Wrote %s live predictions -> %s", len(rows), out)
     log.info("Signal distribution: %s", dist)
     return 0
 

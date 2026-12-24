@@ -37,6 +37,7 @@ PIPELINE = [
     "ensemble_predictions.py",
     "validate_data.py",
     "signal_processor.py",
+    "parse_signal_to_mt5.py",
     "risk_management.py",
 ]
 
@@ -61,11 +62,16 @@ def _health() -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _script_log_path(name: str) -> Path:
+    return LOG_DIR / f"pipeline_{Path(name).stem}.log"
+
+
 def _run_script(name: str) -> None:
     path = SCRIPTS / name
     if not path.is_file():
         raise FileNotFoundError(path)
     last_err = None
+    script_log = _script_log_path(name)
     for attempt in range(1, 4):
         proc = subprocess.run(
             [sys.executable, "-B", str(path)],
@@ -73,10 +79,15 @@ def _run_script(name: str) -> None:
             capture_output=True,
             text=True,
         )
+        output = ((proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")).strip()
+        script_log.write_text(
+            f"script={name}\nattempt={attempt}\nexit={proc.returncode}\n\n{output}\n",
+            encoding="utf-8",
+        )
         if proc.returncode == 0:
-            log.info("Successfully executed %s:\n%s", name, (proc.stdout or proc.stderr or "").strip())
+            log.info("Successfully executed %s (log %s):\n%s", name, script_log, output)
             return
-        last_err = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
+        last_err = output or f"exit {proc.returncode}"
         log.error("Error executing %s: %s", name, last_err)
         if attempt < 3:
             log.warning("Retrying %s (attempt %s/3)", name, attempt)
