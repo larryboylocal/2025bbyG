@@ -1,0 +1,220 @@
+{
+    "model": "random_forest",
+    "confidence_threshold": 0.77,
+    "min_confidence_threshold": 0.77,
+    "broker": "pepperstone",
+    "symbol_suffix": "",
+    "symbol_bases": [
+        "EURUSD",
+        "USDJPY",
+        "XAUUSD",
+        "AUDUSD",
+        "GBPUSD",
+        "USDCAD"
+    ],
+    "symbols": [
+        "EURUSD",
+        "USDJPY",
+        "XAUUSD",
+        "AUDUSD",
+        "GBPUSD",
+        "USDCAD"
+    ],
+    "crypto_symbols": [
+        "BTCUSD",
+        "ETHUSD",
+        "XRPUSD"
+    ],
+    "brokers": {
+        "ftmo": {
+            "display_name": "FTMO",
+            "suffix": "",
+            "strip_suffixes": [
+                ".r",
+                ".p",
+                ".a",
+                ".raw",
+                ".pro",
+                ".m"
+            ],
+            "terminal_id": "81A933A9AFC5DE3C23B15CAB19C63850",
+            "notes": "FTMO Global Markets — plain symbols"
+        },
+        "pepperstone": {
+            "display_name": "Pepperstone",
+            "suffix": "",
+            "strip_suffixes": [
+                ".r",
+                ".p",
+                ".a",
+                ".raw",
+                ".pro",
+                ".m"
+            ],
+            "terminal_id": "0347CCD06847FEF8893C824BFAC13E18",
+            "notes": "Pepperstone — plain symbols (some accounts may use .p)"
+        },
+        "vantage": {
+            "display_name": "Vantage",
+            "suffix": ".r",
+            "strip_suffixes": [
+                ".r",
+                ".p",
+                ".a",
+                ".raw",
+                ".pro",
+                ".m"
+            ],
+            "terminal_id": "E2C5454DD501E2201F748B02C8FB14CC",
+            "notes": "Vantage Markets Raw — typically .r suffix"
+        }
+    },
+    "timeframe": "M15",
+    "ai_server_url": "http://127.0.0.1:8080",
+    "mt5_data_path": "C:\\Users\\localonly\\AppData\\Roaming\\MetaQuotes\\Terminal\\0347CCD06847FEF8893C824BFAC13E18\\MQL5\\Files",
+    "scripts_path": "C:\\Users\\localonly\\Documents\\whitehomie\\Scripts",
+    "log_path": "C:\\Users\\localonly\\Documents\\whitehomie\\Logs",
+    "data_output_path": "C:\\Users\\localonly\\Documents\\whitehomie\\Data",
+    "models_path": "C:\\Users\\localonly\\Documents\\whitehomie\\models",
+    "ohlcv_columns": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+    ],
+    "csv_header": "time,symbol,open,high,low,close,volume,price,atr,ema_diff,rsi,macd_diff,vwap,price_vwap_diff,momentum,volume_delta,spread,sentiment,signal,label",
+    "expected_headers": {
+        "FXJEFE_Features.csv": [
+            "time",
+            "symbol",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "price",
+            "atr",
+            "ema_diff",
+            "rsi",
+            "macd_diff",
+            "vwap",
+            "price_vwap_diff",
+            "momentum",
+            "volume_delta",
+            "spread",
+            "sentiment"
+        ]
+    },
+    "features": [
+        "price",
+        "atr",
+        "ema_diff",
+        "rsi",
+        "garch_vol",
+        "macd_diff",
+        "vwap",
+        "price_vwap_diff",
+        "bb_position",
+        "roc",
+        "stochastic",
+        "cci",
+        "williams",
+        "momentum",
+        "realized_vol",
+        "chaikin_vol",
+        "adx",
+        "rvi",
+        "obv",
+        "volume_delta",
+        "ad_line",
+        "vol_osc",
+        "supertrend",
+        "hma",
+        "ichimoku_tenkan",
+        "sar",
+        "dpo",
+        "spread",
+        "sentiment",
+        "rsi_m5",
+        "rsi_h1",
+        "macd_diff_m5",
+        "macd_diff_h1",
+        "atr_m5",
+        "atr_h1",
+        "vwap_m5",
+        "vwap_h1",
+        "roc_m5",
+        "roc_h1",
+        "stochastic_m5",
+        "stochastic_h1",
+        "cci_m5",
+        "cci_h1"
+    ],
+    "feature_placeholders": {
+        "rsi_m5": "rsi",
+        "rsi_h1": "rsi",
+        "macd_diff_m5": "macd_diff",
+        "macd_diff_h1": "macd_diff",
+        "atr_m5": "atr",
+        "atr_h1": "atr",
+        "vwap_m5": "vwap",
+        "vwap_h1": "vwap",
+        "roc_m5": "roc",
+        "roc_h1": "roc",
+        "stochastic_m5": "stochastic",
+        "stochastic_h1": "stochastic",
+        "cci_m5": "cci",
+        "cci_h1": "cci",
+        "dummy_43": 0.0,
+        "dummy_44": 0.0,
+        "sentiment": 0.0
+    },
+    "golden_weights": {
+        "xgb_6": 0.35,
+        "avg_9feat": 0.40,
+        "rf_28": 0.25,
+        "ltdm": 0.10
+    },
+    "model_weights": {
+        "xgb_6": 1.0,
+        "ensemble_9a": 1.0,
+        "rf_9d": 1.0,
+        "rf_28": 1.0,
+        "stacking": 0.9,
+        "crypto_rf_28": 0.4,
+        "my_model_root": 0.55,
+        "xgb_43_tuned": 0.55,
+        "rf_43_tuned": 0.55,
+        "mlp_43_tuned": 0.5,
+        "keras_43_tuned": 0.5,
+        "lgbm_43_tuned": 0.55,
+        "rf_big": 0.35,
+        "ensemble_45a": 0.35,
+        "lgbm_onnx": 0.35,
+        "lstm": 0.35,
+        "ltdm": 0.45
+    },
+    "ml_configuration": {
+        "ltdm_features": [
+            "price",
+            "atr",
+            "ema_diff",
+            "rsi",
+            "garch_vol",
+            "macd_diff",
+            "vwap",
+            "price_vwap_diff",
+            "bb_position",
+            "spread",
+            "sentiment"
+        ]
+    },
+    "_account": {
+        "username": "localonly",
+        "mt5_terminal_id": "0347CCD06847FEF8893C824BFAC13E18",
+        "broker": "Pepperstone",
+        "broker_profile": "pepperstone",
+        "account_login": ""
+    }
+}

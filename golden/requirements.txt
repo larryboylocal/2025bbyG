@@ -1,0 +1,56 @@
+# FXJEFE golden / whitehomie stack. Install with Python 3.11:
+#   & "C:\Program Files\Python311\python.exe" -m pip install -r requirements.txt
+# TensorFlow 2.15.0 has no CPython 3.12 Windows wheel.
+
+fastapi==0.110.0
+uvicorn==0.29.0
+uvloop==0.19.0 ; platform_system != "Windows"
+flask==3.0.3
+pandas==2.2.2
+numpy==1.26.4
+scipy==1.13.0
+scikit-learn==1.4.2
+xgboost==2.1.0
+lightgbm==4.5.0
+tensorflow==2.15.0
+onnxruntime==1.17.0
+joblib==1.4.2
+# pandas-ta==0.3.14b0  # removed from PyPI; remaining pandas-ta needs Python >=3.12
+# ta-lib==0.4.28  # sdist-only; needs a local TA-Lib C library
+requests==2.32.3
+aiohttp==3.9.5
+websocket-client==1.8.0
+sqlalchemy==2.0.30
+redis==5.0.4
+psutil==6.0.0
+python-dotenv==1.0.1
+colorlog==6.8.2
+prometheus-client==0.20.0
+pytest==8.2.0
+pytest-asyncio==0.23.6
+debugpy==1.8.1
+ccxt==4.3.1
+web3==6.15.0
+numba==0.60.0
+cython==3.0.10
+msgpack==1.0.8
+zstandard==0.22.0
+pyyaml==6.0.1
+matplotlib==3.9.0
+plotly==5.22.0
+textblob==0.18.0.post0
+pyzmq==26.2.0
+MetaTrader5==5.0.5735
+optuna==3.6.1
+# AI Agent & Tracing Dependencies
+openai-agents==0.*
+opentelemetry-api==1.21.0
+opentelemetry-sdk==1.21.0
+opentelemetry-exporter-otlp==1.21.0
+opentelemetry-instrumentation==0.42b0
+opentelemetry-instrumentation-requests==0.42b0
+opentelemetry-instrumentation-urllib3==0.42b0
+opentelemetry-instrumentation-sqlite3==0.42b0
+opentelemetry-instrumentation-logging==0.42b0
+opentelemetry-instrumentation-flask==0.42b0
+openai==1.12.0
