@@ -80,8 +80,19 @@ def log_dir(cfg, root: Path) -> Path:
     return _usable_dir(cfg.get("log_path"), root / "Logs")
 
 
+def mt5_terminal_id(cfg) -> str:
+    account = cfg.get("_account") if isinstance(cfg.get("_account"), dict) else {}
+    return str(account.get("mt5_terminal_id") or "").strip()
+
+
 def mt5_files_dir(cfg, root: Path) -> Path:
-    return _usable_dir(cfg.get("mt5_data_path"), root / "MQL5" / "Files")
+    configured = cfg.get("mt5_data_path")
+    terminal_id = mt5_terminal_id(cfg)
+    if terminal_id:
+        live = Path(r"C:\Users\localonly\AppData\Roaming\MetaQuotes\Terminal") / terminal_id / "MQL5" / "Files"
+        if live.exists() or live.parent.exists():
+            return _ensure_dir(live)
+    return _usable_dir(configured, root / "MQL5" / "Files")
 
 
 def hist_dir(cfg, root: Path) -> Path:
@@ -121,6 +132,8 @@ def csv_paths(cfg, root: Path) -> dict:
     out = {}
     for key, fallback in defaults.items():
         raw = overrides.get(key)
+        if key.startswith("mt5_"):
+            raw = None
         if raw:
             path = Path(str(raw))
             parent_ready = path.parent.exists() or path.parent.parent.exists()
