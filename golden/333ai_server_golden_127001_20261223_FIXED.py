@@ -86,8 +86,13 @@ with open(CONFIG_PATH, 'r', encoding='utf-8') as _f:
 
 # Models live in project root (april-june 2025 golden files), bonus voters in models/
 MODELS_DIR = PROJECT_ROOT
-LOG_DIR    = config.get('log_path', os.path.join(PROJECT_ROOT, 'Logs'))
-os.makedirs(LOG_DIR, exist_ok=True)
+_configured_log = config.get('log_path', os.path.join(PROJECT_ROOT, 'Logs'))
+try:
+    os.makedirs(_configured_log, exist_ok=True)
+    LOG_DIR = _configured_log
+except OSError:
+    LOG_DIR = os.path.join(PROJECT_ROOT, 'Logs')
+    os.makedirs(LOG_DIR, exist_ok=True)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -98,6 +103,16 @@ logging.basicConfig(
     ]
 )
 log = logging.getLogger(__name__)
+_BROKER_SUFFIXES = ('.RAW', '.PRO', '.I', '.R', '.P', '.A', '.M')
+
+
+def _canonical_symbol(symbol) -> str:
+    raw = str(symbol or '').strip().upper()
+    for suffix in _BROKER_SUFFIXES:
+        if raw.endswith(suffix) and len(raw) > len(suffix):
+            return raw[: -len(suffix)]
+    return raw
+
 
 # -----------------------------------------------------------------------------
 # Locked golden feature sets
@@ -766,7 +781,7 @@ def predict():
         data = request.get_json(force=True) or {}
         filled = _fill_placeholders(data)
 
-        symbol    = str(data.get('symbol', '')).replace('.r','').replace('.R','').replace('.p','').replace('.P','').replace('.a','').replace('.A','').upper()
+        symbol    = _canonical_symbol(data.get('symbol', ''))
         price     = float(filled.get('price', 0))
         atr       = float(filled.get('atr', 0.001))
         timeframe = str(data.get('timeframe', 'M15')).upper()
@@ -911,7 +926,7 @@ def predict():
 @app.route('/predict/sentiment', methods=['GET'])
 @app.route('/sentiment', methods=['GET'])
 def sentiment():
-    symbol = request.args.get('symbol', '').replace('.r','').replace('.p','').replace('.a','').strip().upper()
+    symbol = _canonical_symbol(request.args.get('symbol', ''))
     try:
         from textblob import TextBlob
         texts = {

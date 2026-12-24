@@ -19,6 +19,7 @@ $artifacts = @(
   'Start-FXJEFE-Logon_20261223.ps1',
   'Update-FXJEFE-Pipeline.ps1',
   'Scripts\fxjefe_paths.py',
+  'Scripts\csv_io.py',
   'Scripts\future_threshold.py',
   'Scripts\trade_outcome_engineer.py',
   'Scripts\mt5_data_sync.py',
@@ -30,14 +31,20 @@ $artifacts = @(
   'Scripts\ensemble_predictions.py',
   'Scripts\validate_data.py',
   'Scripts\signal_processor.py',
+  'Scripts\parse_signal_to_mt5.py',
   'Scripts\risk_management.py',
-  'Scripts\zmq_inference_server.py'
+  'Scripts\zmq_inference_server.py',
+  'MQL5\Scripts\FXJEFE_GenerateFeatures.mq5',
+  'MQL5\Experts\FXJEFE_Predict.mq5'
 )
 
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'Logs') | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'Scripts') | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'models') | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'Data') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'Data\hist') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'Data\live') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'Data\live\signals') | Out-Null
 
 if ($src -ne $root) {
   foreach ($rel in $artifacts) {
@@ -98,7 +105,19 @@ assert abs(float(weights.get("ltdm", 0)) - 0.10) < 1e-9
 assert "rf_big" in model_weights and "xgb_6" in model_weights
 assert len(ltdm) == 11, f"ltdm_features={len(ltdm)} expected 11"
 assert abs(gate - 0.77) < 1e-9, f"gate={gate} expected 0.77"
-print("config_ok features=43 ltdm=11 gate=0.77")
+assert str(cfg.get("csv_encoding") or "") == "utf-8", "csv_encoding must be utf-8"
+paths = cfg.get("csv_paths") or {}
+assert paths.get("hist_raw") != paths.get("live_raw"), "hist and live raw paths must be unique"
+assert "FXJEFE_Signal.csv" in (cfg.get("expected_headers") or {}), "missing MT5 signal headers"
+tid = str((cfg.get("_account") or {}).get("mt5_terminal_id") or "")
+assert tid == "608AB61EFF9C7B3585EC08B8CF6800E3", f"mt5_terminal_id={tid}"
+assert tid in str(cfg.get("mt5_data_path") or ""), "mt5_data_path missing live terminal id"
+assert tid in str((cfg.get("csv_paths") or {}).get("mt5_live_signal") or ""), "csv_paths mt5_live_signal missing live terminal id"
+assert str(cfg.get("chart_symbol") or "").upper() == "XAUUSD", "chart_symbol must stay XAUUSD"
+assert str(cfg.get("broker") or "").lower() == "eightcap", "broker must be eightcap"
+assert str(cfg.get("symbol_suffix") or "") == ".i", "Eightcap Raw suffix must be .i"
+assert "EightCap MetaTrader 5" in str(cfg.get("mt5_terminal_exe") or ""), "mt5_terminal_exe must be EightCap MT5"
+print("config_ok features=43 ltdm=11 gate=0.77 csv=utf-8 mt5=" + tid)
 '@
 $reqCheck = @'
 import pathlib, sys
@@ -206,14 +225,42 @@ if (-not $pred.placeholders_used) { throw 'predict missing placeholders_used' }
 Write-Host ("predict signal={0} confidence={1} n_models={2} gate_passed={3} placeholders={4}" -f $pred.signal, $pred.confidence, $pred.n_models, $pred.gate_passed, @($pred.placeholders_used).Count)
 $pred | ConvertTo-Json -Depth 6
 
-$featuresCsv = Join-Path $root 'Data\FXJEFE_Features.csv'
-if (Test-Path $featuresCsv) {
+$featuresCsv = Join-Path $root 'Data\live\FXJEFE_Features.csv'
+$legacyFeatures = Join-Path $root 'Data\FXJEFE_Features.csv'
+$histRaw = Join-Path $root 'Data\hist\FXJEFE_Raw.csv'
+$liveRaw = Join-Path $root 'Data\live\FXJEFE_Raw.csv'
+if ((Test-Path $featuresCsv) -or (Test-Path $legacyFeatures) -or ((Test-Path $histRaw) -and (Test-Path $liveRaw))) {
   Write-Host "Running pipelinerun.py"
   $env:FXJEFE_PREDICT_LIMIT = '50'
   & $py -B $pipelinePy
   if ($LASTEXITCODE -ne 0) { throw 'pipelinerun.py failed' }
 } else {
-  Write-Host "skip pipelinerun.py: missing $featuresCsv"
+  Write-Host "skip pipelinerun.py: missing live/hist CSVs under $root\Data"
+}
+
+$resolvePy = @'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "Scripts"))
+from fxjefe_paths import load_config, mt5_files_dir
+root, cfg = load_config()
+print(mt5_files_dir(cfg, root))
+'@
+$resolvePath = Join-Path $env:TEMP 'fxjefe_mt5_files.py'
+[IO.File]::WriteAllText($resolvePath, $resolvePy)
+$mt5FilesDir = (& $py $resolvePath $root | Select-Object -Last 1).Trim()
+$mt5Files = if ($mt5FilesDir) { Split-Path -Parent $mt5FilesDir } else { '' }
+if ($mt5Files -and (Test-Path $mt5Files)) {
+  $genSrc = Join-Path $root 'MQL5\Scripts\FXJEFE_GenerateFeatures.mq5'
+  $eaSrc = Join-Path $root 'MQL5\Experts\FXJEFE_Predict.mq5'
+  if (Test-Path $genSrc) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $mt5Files 'Scripts') | Out-Null
+    Copy-Item -Force $genSrc (Join-Path $mt5Files 'Scripts\FXJEFE_GenerateFeatures.mq5')
+  }
+  if (Test-Path $eaSrc) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $mt5Files 'Experts') | Out-Null
+    Copy-Item -Force $eaSrc (Join-Path $mt5Files 'Experts\FXJEFE_Predict.mq5')
+  }
 }
 
 $zmqReady = $false

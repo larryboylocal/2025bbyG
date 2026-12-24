@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Turn golden predictions into gated signals. Floor stays 0.77."""
+"""Turn live golden predictions into gated signals. Floor stays 0.77."""
 
 from __future__ import annotations
 
+import json
 import logging
 import sys
 
 import pandas as pd
 
-from fxjefe_paths import data_dir, gate_value, load_config
+from csv_io import read_csv, write_signals
+from fxjefe_paths import csv_paths, gate_value, load_config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 log = logging.getLogger("signal_processor")
@@ -16,26 +18,40 @@ log = logging.getLogger("signal_processor")
 
 def main() -> int:
     root, cfg = load_config()
-    data = data_dir(cfg, root)
+    paths = csv_paths(cfg, root)
     gate = gate_value(cfg)
-    preds = data / "FXJEFE_Predictions.csv"
+    preds = paths["live_predictions"]
     if not preds.is_file():
-        log.warning("Predictions file not found: %s -- skipping", preds)
+        log.warning("Live predictions file not found: %s -- skipping", preds)
         return 0
-    frame = pd.read_csv(preds)
+    frame = read_csv(preds, cfg)
     if frame.empty:
-        log.warning("Predictions file is empty: %s -- skipping", preds)
+        log.warning("Live predictions file is empty: %s -- skipping", preds)
         return 0
     conf = pd.to_numeric(frame.get("confidence"), errors="coerce").fillna(0.0)
     signal = frame.get("signal", "hold").astype(str).str.lower()
     gated = signal.where((conf >= gate) & signal.isin(["buy", "sell"]), "hold")
     frame["gated_signal"] = gated
     frame["gate"] = gate
-    out_dir = data / "signals"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / "FXJEFE_Signals.csv"
-    frame.to_csv(out, index=False)
-    log.info("Signal files written: 1 -> %s (gate=%.2f)", out_dir, gate)
+    out = paths["live_signals"]
+    write_signals(frame, out, cfg)
+    last = frame.iloc[-1].to_dict()
+    chart = {
+        "symbol": last.get("symbol"),
+        "timeframe": last.get("timeframe", "M15"),
+        "signal": last.get("gated_signal", last.get("signal")),
+        "confidence": last.get("confidence"),
+        "gate": gate,
+        "price": last.get("price"),
+        "atr": last.get("atr"),
+        "n_models": last.get("n_models"),
+        "hist_raw": str(paths["hist_raw"]),
+        "live_raw": str(paths["live_raw"]),
+        "live_features": str(paths["live_features"]),
+    }
+    paths["mt5_live_chart"].write_text(json.dumps(chart, indent=2), encoding="utf-8")
+    log.info("Signal files written: 1 -> %s (gate=%.2f)", out, gate)
+    log.info("Chart snapshot -> %s", paths["mt5_live_chart"])
     return 0
 
 
